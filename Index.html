@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kanban · Glisser‑déposer fluide</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #f0f4f8 0%, #e2e8f0 100%);
+            min-height: 100vh;
+            padding: 2rem 1rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: background 0.2s;
+        }
+
+        .app {
+            max-width: 1300px;
+            width: 100%;
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            font-weight: 600;
+            color: #0f172a;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            letter-spacing: -0.02em;
+        }
+
+        h1 span {
+            background: #1e293b;
+            color: white;
+            font-size: 1rem;
+            padding: 6px 14px;
+            border-radius: 40px;
+            font-weight: 500;
+        }
+
+        /* BOARD */
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .column {
+            background: #ffffffd9;
+            backdrop-filter: blur(8px);
+            border-radius: 2rem;
+            padding: 1rem 1rem 0.5rem 1rem;
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.05), 0 8px 10px -6px rgba(0,0,0,0.02);
+            border: 1px solid #ffffff80;
+            display: flex;
+            flex-direction: column;
+            transition: box-shadow 0.2s;
+            height: fit-content;
+            min-height: 500px;
+        }
+
+        .column[data-column="todo"] .column-header { background: #f59e0b20; border-left: 6px solid #f59e0b; }
+        .column[data-column="inprogress"] .column-header { background: #3b82f620; border-left: 6px solid #3b82f6; }
+        .column[data-column="done"] .column-header { background: #10b98120; border-left: 6px solid #10b981; }
+
+        .column-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.9rem 1rem;
+            border-radius: 2rem 2rem 1rem 1rem;
+            margin-bottom: 1rem;
+            font-weight: 600;
+            color: #1e293b;
+        }
+
+        .column-header h2 {
+            font-size: 1.2rem;
+            letter-spacing: -0.01em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-count {
+            background: #ffffffcc;
+            padding: 4px 10px;
+            border-radius: 40px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #0f172a;
+            box-shadow: 0 2px 6px #00000008;
+        }
+
+        /* CARTES */
+        .card-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            min-height: 400px;
+            padding-bottom: 0.8rem;
+        }
+
+        .card {
+            background: white;
+            border-radius: 1.2rem;
+            padding: 1rem 1rem 1rem 1.2rem;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02), 0 1px 2px rgba(0, 0, 0, 0.05);
+            border: 1px solid #e9eef3;
+            cursor: grab;
+            transition: all 0.2s cubic-bezier(0.2, 0, 0, 1);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            position: relative;
+            animation: cardAppear 0.2s ease-out;
+            will-change: transform, box-shadow;
+        }
+
+        @keyframes cardAppear {
+            from { opacity: 0; transform: translateY(8px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .card:hover {
+            box-shadow: 0 12px 24px -8px rgba(0,0,0,0.12), 0 4px 8px -2px rgba(0,0,0,0.05);
+            transform: translateY(-2px);
+            border-color: #cbd5e1;
+        }
+
+        .card.dragging {
+            opacity: 0.7;
+            cursor: grabbing;
+            box-shadow: 0 20px 30px -10px rgba(0,0,0,0.2);
+            transform: scale(1.02) rotate(1deg);
+            transition: transform 0.15s, box-shadow 0.15s;
+            z-index: 999;
+        }
+
+        .card-title {
+            font-weight: 600;
+            font-size: 1rem;
+            color: #0f172a;
+            word-break: break-word;
+            padding-right: 36px;
+            line-height: 1.4;
+        }
+
+        .card-desc {
+            font-size: 0.85rem;
+            color: #475569;
+            word-break: break-word;
+            line-height: 1.5;
+            white-space: pre-wrap;
+        }
+
+        .card-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 4px;
+            justify-content: flex-end;
+            opacity: 0.7;
+            transition: opacity 0.15s;
+        }
+
+        .card:hover .card-actions {
+            opacity: 1;
+        }
+
+        .card-actions button {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+            padding: 6px 10px;
+            border-radius: 10px;
+            background: #f1f5f9;
+            color: #334155;
+            transition: all 0.15s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            font-weight: 500;
+        }
+
+        .card-actions button:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+
+        .card-actions .delete-btn:hover {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        /* DRAG OVER */
+        .card-list.drag-over {
+            background: #f8fafc;
+            border-radius: 1rem;
+            outline: 2px dashed #94a3b8;
+            outline-offset: 4px;
+        }
+
+        /* BOUTON AJOUT */
+        .add-card-btn {
+            background: white;
+            border: 2px dashed #cbd5e1;
+            border-radius: 1.2rem;
+            padding: 12px 16px;
+            font-weight: 500;
+            color: #334155;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.15s;
+            margin-bottom: 6px;
+            font-size: 0.95rem;
+        }
+
+        .add-card-btn:hover {
+            background: #f8fafc;
+            border-color: #94a3b8;
+            color: #0f172a;
+        }
+
+        /* MODAL */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(15, 23, 42, 0.3);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            animation: fadeIn 0.2s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal {
+            background: white;
+            border-radius: 2rem;
+            padding: 2rem;
+            width: 90%;
+            max-width: 460px;
+            box-shadow: 0 30px 50px -20px #0f172a50;
+            animation: modalPop 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+        }
+
+        @keyframes modalPop {
+            from { opacity: 0; transform: scale(0.94) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .modal h3 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #0f172a;
+            margin-bottom: 1.5rem;
+        }
+
+        .modal label {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #334155;
+            display: block;
+            margin-bottom: 6px;
+        }
+
+        .modal input, .modal textarea {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 1rem;
+            font-size: 0.95rem;
+            margin-bottom: 1.2rem;
+            transition: border 0.15s;
+            font-family: inherit;
+            resize: vertical;
+        }
+
+        .modal input:focus, .modal textarea:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px #3b82f620;
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-top: 0.5rem;
+        }
+
+        .modal-actions button {
+            padding: 12px 24px;
+            border-radius: 40px;
+            border: none;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+            font-size: 0.95rem;
+        }
+
+        .btn-secondary {
+            background: #f1f5f9;
+            color: #334155;
+        }
+
+        .btn-secondary:hover {
+            background: #e2e8f0;
+        }
+
+        .btn-primary {
+            background: #1e293b;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #0f172a;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 800px) {
+            .board {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .column {
+                min-height: auto;
+            }
+            .card-list {
+                min-height: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <h1>📋 Kanban <span>glisser‑déposer</span></h1>
+        <div class="board" id="board">
+            <!-- Colonnes injectées par JS -->
+        </div>
+    </div>
+
+    <!-- MODAL -->
+    <div id="modalContainer"></div>
+
+    <script>
+        (function() {
+            // ---------- DONNÉES ----------
+            const COLUMNS = [
+                { id: 'todo', title: 'À faire' },
+                { id: 'inprogress', title: 'En cours' },
+                { id: 'done', title: 'Terminé' }
+            ];
+
+            // État initial
+            let cards = [
+                { id: 'c1', columnId: 'todo', title: 'Accueillir le client', description: 'Préparer le café et vérifier la salle.' },
+                { id: 'c2', columnId: 'todo', title: 'Réviser le contrat', description: 'Relire les clauses de confidentialité.' },
+                { id: 'c3', columnId: 'inprogress', title: 'Développer la maquette', description: 'Finaliser la page d\'accueil et le dashboard.' },
+                { id: 'c4', columnId: 'done', title: 'Réunion d\'équipe', description: 'Compte-rendu envoyé à tous les participants.' },
+            ];
+
+            // ---------- STOCKAGE LOCAL ----------
+            const STORAGE_KEY = 'kanban_glissant_v1';
+
+            function loadFromStorage() {
+                try {
+                    const stored = localStorage.getItem(STORAGE_KEY);
+                    if (stored) {
+                        const parsed = JSON.parse(stored);
+                        if (Array.isArray(parsed) && parsed.length) {
+                            cards = parsed;
+                        } else if (parsed && typeof parsed === 'object' && Array.isArray(parsed.cards)) {
+                            cards = parsed.cards;
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Erreur lecture localStorage', e);
+                }
+            }
+
+            function saveToStorage() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
+                } catch (e) {
+                    console.warn('Erreur écriture localStorage', e);
+                }
+            }
+
+            // ---------- GÉNÉRATION D'ID ----------
+            function generateId() {
+                return 'card-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+            }
+
+            // ---------- RENDU PRINCIPAL ----------
+            const boardEl = document.getElementById('board');
+            const modalContainer = document.getElementById('modalContainer');
+
+            // Variable pour le drag
+            let draggedCardId = null;
+            let draggedElement = null;
+
+            function renderBoard() {
+                // Sauvegarder l'état avant
+                boardEl.innerHTML = '';
+                
+                COLUMNS.forEach(col => {
+                    const columnCards = cards.filter(c => c.columnId === col.id);
+                    
+                    const columnEl = document.createElement('div');
+                    columnEl.className = 'column';
+                    columnEl.dataset.column = col.id;
+                    
+                    // En-tête
+                    const header = document.createElement('div');
+                    header.className = 'column-header';
+                    header.innerHTML = `
+                        <h2>${col.title}</h2>
+                        <span class="card-count" id="count-${col.id}">${columnCards.length}</span>
+                    `;
+                    
+                    // Liste des cartes
+                    const cardList = document.createElement('div');
+                    cardList.className = 'card-list';
+                    cardList.dataset.columnId = col.id;
+                    
+                    // Écouteurs drag & drop sur la liste
+                    cardList.addEventListener('dragover', handleDragOver);
+                    cardList.addEventListener('dragleave', handleDragLeave);
+                    cardList.addEventListener('drop', handleDrop);
+                    
+                    // Ajouter les cartes
+                    columnCards.forEach(card => {
+                        const cardEl = createCardElement(card);
+                        cardList.appendChild(cardEl);
+                    });
+                    
+                    // Bouton d'ajout
+                    const addBtn = document.createElement('button');
+                    addBtn.className = 'add-card-btn';
+                    addBtn.innerHTML = '➕ Ajouter une carte';
+                    addBtn.addEventListener('click', () => openModal('add', col.id));
+                    
+                    columnEl.appendChild(header);
+                    columnEl.appendChild(cardList);
+                    columnEl.appendChild(addBtn);
+                    boardEl.appendChild(columnEl);
+                });
+            }
+
+            // ---------- CRÉATION D'UNE CARTE DOM ----------
+            function createCardElement(card) {
+                const cardEl = document.createElement('div');
+                cardEl.className = 'card';
+                cardEl.dataset.cardId = card.id;
+                cardEl.draggable = true;
+                
+                cardEl.innerHTML = `
+                    <div class="card-title">${escapeHtml(card.title)}</div>
+                    <div class="card-desc">${escapeHtml(card.description || '')}</div>
+                    <div class="card-actions">
+                        <button class="edit-btn" title="Modifier">✏️</button>
+                        <button class="delete-btn" title="Supprimer">🗑️</button>
+                    </div>
+                `;
+                
+                // Drag events
+                cardEl.addEventListener('dragstart', handleDragStart);
+                cardEl.addEventListener('dragend', handleDragEnd);
+                
+                // Boutons
+                cardEl.querySelector('.edit-btn').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    openModal('edit', card.columnId, card);
+                });
+                
+                cardEl.querySelector('.delete-btn').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    deleteCard(card.id);
+                });
+                
+                return cardEl;
+            }
+
+            // ---------- ÉCHAPPEMENT HTML ----------
+            function escapeHtml(text) {
+                if (!text) return '';
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            // ---------- GESTION DRAG & DROP ----------
+            function handleDragStart(e) {
+                draggedElement = this;
+                draggedCardId = this.dataset.cardId;
+                this.classList.add('dragging');
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', this.dataset.cardId);
+                // Pour Firefox
+                e.dataTransfer.setData('text/html', this.innerHTML);
+            }
+
+            function handleDragEnd(e) {
+                this.classList.remove('dragging');
+                // Nettoyer les surbrillances
+                document.querySelectorAll('.card-list').forEach(list => {
+                    list.classList.remove('drag-over');
+                });
+                draggedCardId = null;
+                draggedElement = null;
+            }
+
+            function handleDragOver(e) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                // Ajouter surbrillance
+                const cardList = e.currentTarget;
+                cardList.classList.add('drag-over');
+            }
+
+            function handleDragLeave(e) {
+                const cardList = e.currentTarget;
+                // Vérifier si on quitte vraiment la liste (éviter les enfants)
+                if (!cardList.contains(e.relatedTarget)) {
+                    cardList.classList.remove('drag-over');
+                }
+            }
+
+            function handleDrop(e) {
+                e.preventDefault();
+                const cardList = e.currentTarget;
+                cardList.classList.remove('drag-over');
+                
+                const targetColumnId = cardList.dataset.columnId;
+                const cardId = e.dataTransfer.getData('text/plain') || draggedCardId;
+                
+                if (!cardId) return;
+                
+                const card = cards.find(c => c.id === cardId);
+                if (!card) return;
+                
+                // Si même colonne, ne rien faire
+                if (card.columnId === targetColumnId) return;
+                
+                // Mettre à jour la colonne
+                card.columnId = targetColumnId;
+                
+                // Animation de "vol" avant re-rendu
+                if (draggedElement) {
+                    draggedElement.style.transition = 'transform 0.15s, opacity 0.15s';
+                    draggedElement.style.transform = 'scale(0.95)';
+                    draggedElement.style.opacity = '0.5';
+                }
+                
+                // Petit délai pour laisser l'animation se jouer
+                setTimeout(() => {
+                    renderBoard();
+                    saveToStorage();
+                }, 60);
+            }
+
+            // ---------- SUPPRESSION ----------
+            function deleteCard(cardId) {
+                const card = cards.find(c => c.id === cardId);
+                if (!card) return;
+                
+                // Animation de suppression (optionnelle)
+                const cardEl = document.querySelector(`.card[data-card-id="${cardId}"]`);
+                if (cardEl) {
+                    cardEl.style.transition = 'transform 0.15s, opacity 0.15s';
+                    cardEl.style.transform = 'scale(0.9)';
+                    cardEl.style.opacity = '0';
+                    setTimeout(() => {
+                        cards = cards.filter(c => c.id !== cardId);
+                        renderBoard();
+                        saveToStorage();
+                    }, 120);
+                } else {
+                    cards = cards.filter(c => c.id !== cardId);
+                    renderBoard();
+                    saveToStorage();
+                }
+            }
+
+            // ---------- MODAL (AJOUT / MODIFICATION) ----------
+            function openModal(mode, columnId, card = null) {
+                const isEdit = mode === 'edit';
+                const title = isEdit ? 'Modifier la carte' : 'Nouvelle carte';
+                
+                const overlay = document.createElement('div');
+                overlay.className = 'modal-overlay';
+                
+                const modal = document.createElement('div');
+                modal.className = 'modal';
+                
+                modal.innerHTML = `
+                    <h3>${title}</h3>
+                    <label for="cardTitle">Titre *</label>
+                    <input type="text" id="cardTitle" placeholder="Titre de la carte" value="${isEdit ? escapeHtml(card.title) : ''}" maxlength="80">
+                    <label for="cardDesc">Description</label>
+                    <textarea id="cardDesc" rows="4" placeholder="Description optionnelle...">${isEdit ? escapeHtml(card.description || '') : ''}</textarea>
+                    <div class="modal-actions">
+                        <button class="btn-secondary" id="modalCancel">Annuler</button>
+                        ${isEdit ? '<button class="btn-danger" id="modalDelete">Supprimer</button>' : ''}
+                        <button class="btn-primary" id="modalSave">${isEdit ? 'Enregistrer' : 'Ajouter'}</button>
+                    </div>
+                `;
+                
+                overlay.appendChild(modal);
+                modalContainer.innerHTML = '';
+                modalContainer.appendChild(overlay);
+                
+                const titleInput = modal.querySelector('#cardTitle');
+                const descInput = modal.querySelector('#cardDesc');
+                titleInput.focus();
+                
+                // Fermer en cliquant sur l'overlay
+                overlay.addEventListener('click', (e) => {
+                    if (e.target === overlay) closeModal();
+                });
+                
+                // Bouton annuler
+                modal.querySelector('#modalCancel').addEventListener('click', closeModal);
+                
+                // Bouton supprimer (mode édition)
+                if (isEdit) {
+                    modal.querySelector('#modalDelete')?.addEventListener('click', () => {
+                        closeModal();
+                        deleteCard(card.id);
+                    });
+                }
+                
+                // Bouton sauvegarder
+                modal.querySelector('#modalSave').addEventListener('click', () => {
+                    const newTitle = titleInput.value.trim();
+                    if (!newTitle) {
+                        titleInput.style.borderColor = '#ef4444';
+                        titleInput.focus();
+                        return;
+                    }
+                    
+                    const newDesc = descInput.value.trim();
+                    
+                    if (isEdit) {
+                        // Modification
+                        card.title = newTitle;
+                        card.description = newDesc;
+                    } else {
+                        // Ajout
+                        const newCard = {
+                            id: generateId(),
+                            columnId: columnId,
+                            title: newTitle,
+                            description: newDesc
+                        };
+                        cards.push(newCard);
+                    }
+                    
+                    saveToStorage();
+                    renderBoard();
+                    closeModal();
+                });
+                
+                // Valider avec Entrée dans le champ titre
+                titleInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        modal.querySelector('#modalSave').click();
+                    }
+                });
+            }
+
+            function closeModal() {
+                modalContainer.innerHTML = '';
+            }
+
+            // ---------- INITIALISATION ----------
+            function init() {
+                loadFromStorage();
+                renderBoard();
+            }
+
+            init();
+
+            // Exposer quelques fonctions pour le débogage (optionnel)
+            window.kanban = { cards, renderBoard, saveToStorage };
+        })();
+    </script>
+</body>
+</html>
